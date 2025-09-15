@@ -1,0 +1,798 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JU Enterprise - Dashboard</title>
+<style>
+:root{--primary:#004aad;--muted:#f0f4fb}
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f7f9fc;color:#222}
+
+/* Header */
+header{background:var(--primary);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;position:relative;z-index:100}
+header img.logo{height:40px}
+header h1{margin:0;font-size:20px;flex:1}
+.header-controls{display:flex;align-items:center;gap:12px}
+.searchbar{width:420px;position:relative}
+.searchbar input{width:100%;padding:8px 10px;border-radius:6px;border:0}
+.suggestions{position:absolute;top:38px;left:0;right:0;background:#fff;border:1px solid #ddd;border-radius:6px;max-height:220px;overflow:auto;z-index:1200;display:none}
+.suggestions div{padding:8px;cursor:pointer}
+.suggestions div:hover{background:#f4f4f4}
+.profile-btn{cursor:pointer;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.08)}
+
+/* Drawer (profile) */
+#profile-drawer{position:absolute;right:12px;width:260px;background:#fff;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.15);padding:12px;display:none;z-index:1300}
+#profile-drawer img{width:64px;height:64px;border-radius:50%;display:block;margin:0 auto 8px}
+#profile-drawer .meta{text-align:center;margin-bottom:8px}
+#profile-drawer button{width:100%;padding:8px;border-radius:6px;border:0;background:var(--primary);color:#fff;cursor:pointer}
+
+/* Layout */
+nav{background:#e8f0fe;padding:10px;display:flex;gap:8px;flex-wrap:wrap}
+nav button{padding:8px 12px;border-radius:8px;border:0;background:var(--primary);color:#fff;cursor:pointer}
+main{padding:18px}
+section{display:none}
+section.active{display:block}
+.card{background:#fff;padding:14px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.06);margin-bottom:16px}
+input,select,textarea,button.action{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #ddd}
+button.action{background:var(--primary);color:#fff;border:0;cursor:pointer}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ul{padding-left:18px}
+.small{width:auto;padding:6px 10px}
+.inline{display:inline-block;width:auto}
+.top-right-note{font-size:13px;color:#444;text-align:right}
+
+/* Login screen overlay */
+#login-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#004aad,#00337a);z-index:2000}
+#login-box{background:#fff;padding:28px;border-radius:12px;width:360px;box-shadow:0 10px 30px rgba(0,0,0,0.25);text-align:center}
+#login-box h2{margin:0 0 8px}
+#login-box input{width:95%;margin:8px auto;padding:10px;border-radius:8px;border:1px solid #ddd}
+#login-box .link{color:var(--primary);cursor:pointer}
+.error{color:#b00020;margin-top:6px}
+
+/* small responsive */
+@media (max-width:720px){
+  .searchbar{width:180px}
+  .two-col{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<!-- LOGIN / REGISTER -->
+<div id="login-screen">
+  <div id="login-box">
+    <img src="JU_ENTERPRISE_LOGO.png" alt="logo" style="height:64px;margin-bottom:8px">
+    <h2>JU Enterprise</h2>
+    <div id="auth-forms">
+      <!-- Login form -->
+      <div id="login-form">
+        <input id="login-email" placeholder="Email" type="email">
+        <input id="login-password" placeholder="Password" type="password">
+        <button class="action" id="login-btn">Login</button>
+        <p style="margin:8px 0;font-size:14px">or <span class="link" id="show-register">Create account</span></p>
+        <p class="error" id="login-error"></p>
+      </div>
+
+      <!-- Register form -->
+      <div id="register-form" style="display:none">
+        <input id="reg-email" placeholder="Email">
+        <input id="reg-password" placeholder="Password (6+ chars)" type="password">
+        <input id="reg-name" placeholder="Your Name">
+        <button class="action" id="register-btn">Register</button>
+        <p style="margin:8px 0;font-size:14px"><span class="link" id="show-login">Back to login</span></p>
+        <p class="error" id="reg-error"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="JU_ENTERPRISE_LOGO.png" class="logo" alt="logo">
+    <h1>JU Enterprise Dashboard</h1>
+  </div>
+  <div class="header-controls">
+    <div class="searchbar">
+      <input id="global-search" placeholder="Search stores, products, orders... (type and wait)">
+      <div id="suggestions" class="suggestions" role="listbox"></div>
+    </div>
+    <div class="profile-btn" id="profile-btn">Profile ▾</div>
+    <div id="profile-drawer" aria-hidden="true">
+      <img id="profile-pic" src="JU_ENTERPRISE_LOGO.png" alt="profile">
+      <div class="meta">
+        <div id="profile-email">email@example.com</div>
+        <div id="profile-role">Admin</div>
+      </div>
+      <button id="logout-btn">Logout</button>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button data-section="summary">Summary</button>
+  <button data-section="stores">Stores</button>
+  <button data-section="products">Products</button>
+  <button data-section="orders">Orders</button>
+  <button data-section="deliveries">Deliveries</button>
+  <button data-section="finance">Finance</button>
+  <div style="flex:1"></div>
+  <div class="top-right-note" id="user-note"></div>
+</nav>
+
+<main>
+  <!-- SUMMARY -->
+  <section id="summary" class="active">
+    <div class="card">
+      <h3>Revenue & Stock</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:260px"><canvas id="revenueChart" height="160"></canvas></div>
+        <div style="flex:1;min-width:260px"><canvas id="stockChart" height="160"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STORES -->
+  <section id="stores">
+    <div class="card">
+      <h3>Add Store</h3>
+      <div class="two-col">
+        <input id="storeName" placeholder="Store name">
+        <input id="storePhone" placeholder="Phone">
+      </div>
+      <input id="storeGSTIN" placeholder="GSTIN (optional)">
+      <textarea id="storeAddress" placeholder="Address" rows="2" style="width:100%;"></textarea>
+      <button class="action" id="addStoreBtn">Add Store</button>
+      <p id="store-msg" style="color:green;margin-top:6px"></p>
+    </div>
+    <div class="card">
+      <h3>Store List</h3>
+      <ul id="storeList"></ul>
+    </div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="products">
+    <div class="card">
+      <h3>Add Product</h3>
+      <input id="productName" placeholder="Product name">
+      <div class="two-col">
+        <input id="productPrice" placeholder="Price">
+        <input id="productStock" placeholder="Stock quantity">
+      </div>
+      <button class="action" id="addProductBtn">Add Product</button>
+      <p id="product-msg" style="color:green;margin-top:6px"></p>
+    </div>
+    <div class="card">
+      <h3>Product List</h3>
+      <ul id="productList"></ul>
+    </div>
+  </section>
+
+  <!-- ORDERS -->
+  <section id="orders">
+    <div class="card">
+      <h3>Place Order</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="orderStore" style="min-width:200px"></select>
+        <select id="orderProduct" style="min-width:200px"></select>
+        <input id="orderQty" placeholder="Quantity" style="width:120px">
+        <input id="orderGST" placeholder="GST %" style="width:120px" value="18">
+        <button class="action" id="placeOrderBtn" style="width:auto">Place Order</button>
+      </div>
+      <p id="order-msg" style="color:green;margin-top:6px"></p>
+    </div>
+    <div class="card">
+      <h3>Orders</h3>
+      <ul id="orderList"></ul>
+    </div>
+  </section>
+
+  <!-- DELIVERIES -->
+  <section id="deliveries">
+    <div class="card">
+      <h3>Update Delivery</h3>
+      <select id="deliveryOrder" style="min-width:320px"></select>
+      <select id="deliveryStatus" style="min-width:160px">
+        <option>Pending</option>
+        <option>Shipped</option>
+        <option>Delivered</option>
+      </select>
+      <button class="action" id="updateDeliveryBtn" style="width:auto;margin-top:8px">Update Delivery</button>
+    </div>
+    <div class="card">
+      <h3>Delivery List</h3>
+      <ul id="deliveryList"></ul>
+    </div>
+  </section>
+
+  <!-- FINANCE -->
+  <section id="finance">
+    <div class="card">
+      <h3>Finance</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="action" id="exportFinanceBtn">Export Orders as Excel</button>
+        <button class="action" id="exportPdfBtn" style="background:#2b6cb0">Generate PDF Invoice (latest order)</button>
+      </div>
+      <p style="margin-top:8px">Orders (Net)</p>
+      <ul id="financeList"></ul>
+    </div>
+  </section>
+</main>
+
+<!-- Libraries -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+/* ==========================
+   Firebase init (your config)
+========================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCd7SVsdxN_lUUEcWcDdQ4ALtHv5gu2QQY",
+  authDomain: "distribution-business-52ece.firebaseapp.com",
+  projectId: "distribution-business-52ece",
+  storageBucket: "distribution-business-52ece.firebasestorage.app",
+  messagingSenderId: "63606443766",
+  appId: "1:63606443766:web:2223ca448b5313760526d7",
+  measurementId: "G-HLWFB9ELR4"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* ==========================
+   UI helpers & state
+========================== */
+const loginScreen = document.getElementById('login-screen');
+const loginBtn = document.getElementById('login-btn');
+const registerBtn = document.getElementById('register-btn');
+const showRegister = document.getElementById('show-register');
+const showLogin = document.getElementById('show-login');
+const loginError = document.getElementById('login-error');
+const regError = document.getElementById('reg-error');
+const profileBtn = document.getElementById('profile-btn');
+const profileDrawer = document.getElementById('profile-drawer');
+const profileEmail = document.getElementById('profile-email');
+const profilePic = document.getElementById('profile-pic');
+const logoutBtn = document.getElementById('logout-btn');
+const suggestionsBox = document.getElementById('suggestions');
+const globalSearch = document.getElementById('global-search');
+
+let stores = [], products = [], orders = [];
+let revenueChart = null, stockChart = null;
+let unsubscribeStores = null, unsubscribeProducts = null, unsubscribeOrders = null;
+
+/* ==========================
+   Auth: register / login
+========================== */
+showRegister.addEventListener('click', ()=> {
+  document.getElementById('login-form').style.display='none';
+  document.getElementById('register-form').style.display='block';
+  loginError.textContent=''; regError.textContent='';
+});
+showLogin.addEventListener('click', ()=> {
+  document.getElementById('register-form').style.display='none';
+  document.getElementById('login-form').style.display='block';
+  loginError.textContent=''; regError.textContent='';
+});
+
+// Register
+registerBtn && registerBtn.addEventListener('click', async () => {
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-password').value;
+  const name  = document.getElementById('reg-name').value.trim();
+  regError.textContent='';
+  if(!email || !pass || pass.length < 6){ regError.textContent = "Enter valid email & password (6+ chars)"; return; }
+  try {
+    const res = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection('users').doc(res.user.uid).set({email,name,role:'Admin',created:firebase.firestore.FieldValue.serverTimestamp()});
+    console.log('Registered & saved profile', res.user.uid);
+  } catch(e){
+    console.error(e); regError.textContent = e.message || 'Registration failed';
+  }
+});
+
+// Login
+loginBtn.addEventListener('click', async () => {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-password').value;
+  loginError.textContent='';
+  if(!email || !pass){ loginError.textContent='Enter credentials'; return; }
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+    console.log('Login successful');
+  } catch(e){
+    console.error(e); loginError.textContent = e.message || 'Login failed';
+  }
+});
+
+// Logout
+logoutBtn.addEventListener('click', ()=> auth.signOut());
+
+/* ==========================
+   Auth state handling
+========================== */
+auth.onAuthStateChanged(async user => {
+  if(user){
+    loginScreen.style.display='none';
+    profileEmail.textContent = user.email || user.displayName || 'User';
+    if(user.photoURL) profilePic.src = user.photoURL;
+    document.getElementById('user-note').innerText = `Signed in as ${user.email}`;
+    // setup real-time listeners and load data
+    await startRealtime();
+  } else {
+    loginScreen.style.display='flex';
+    document.getElementById('user-note').innerText = 'Not signed in';
+    profileDrawer.style.display='none';
+    stopRealtime();
+  }
+});
+
+/* ==========================
+   Drawer toggle
+========================== */
+profileBtn.addEventListener('click', () => {
+  const headerHeight = document.querySelector('header').offsetHeight;
+  profileDrawer.style.top = (headerHeight + 8) + 'px';
+  profileDrawer.style.display = profileDrawer.style.display==='block' ? 'none' : 'block';
+});
+document.addEventListener('click', (ev) => {
+  if(!profileDrawer.contains(ev.target) && !profileBtn.contains(ev.target)) profileDrawer.style.display='none';
+});
+
+/* ==========================
+   Navigation
+========================== */
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=> {
+    const sec = btn.dataset.section;
+    document.querySelectorAll('main section').forEach(s=> s.classList.remove('active'));
+    document.getElementById(sec).classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+});
+
+/* ==========================
+   Hook up buttons
+========================== */
+document.getElementById('addStoreBtn').addEventListener('click', addStore);
+document.getElementById('addProductBtn').addEventListener('click', addProduct);
+document.getElementById('placeOrderBtn').addEventListener('click', placeOrder);
+document.getElementById('updateDeliveryBtn').addEventListener('click', updateDelivery);
+document.getElementById('exportFinanceBtn').addEventListener('click', exportFinance);
+document.getElementById('exportPdfBtn').addEventListener('click', exportLatestOrderPdf);
+
+/* ==========================
+   Realtime listeners (start/stop)
+========================== */
+async function startRealtime(){
+  // detach previous
+  stopRealtime();
+  // Stores
+  unsubscribeStores = db.collection('stores').orderBy('createdAt','desc')
+    .onSnapshot(snap => {
+      stores = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderStores();
+      populateOrderStoreSelect();
+    }, err => console.error('stores onSnapshot', err));
+
+  // Products
+  unsubscribeProducts = db.collection('products').orderBy('createdAt','desc')
+    .onSnapshot(snap => {
+      products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderProducts();
+      populateOrderProductSelect();
+      updateStockChart();
+    }, err => console.error('products onSnapshot', err));
+
+  // Orders
+  unsubscribeOrders = db.collection('orders').orderBy('createdAt','desc')
+    .onSnapshot(snap => {
+      orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderOrders();
+      populateDeliveryOrderSelect();
+      renderFinance();
+      updateRevenueChart();
+      renderDeliveryList();
+    }, err => console.error('orders onSnapshot', err));
+}
+
+function stopRealtime(){
+  if(typeof unsubscribeStores === 'function') unsubscribeStores();
+  if(typeof unsubscribeProducts === 'function') unsubscribeProducts();
+  if(typeof unsubscribeOrders === 'function') unsubscribeOrders();
+  stores = []; products = []; orders = [];
+  clearLists();
+}
+
+/* ==========================
+   Render / helpers
+========================== */
+function clearLists(){
+  document.getElementById('storeList').innerHTML = '';
+  document.getElementById('productList').innerHTML = '';
+  document.getElementById('orderList').innerHTML = '';
+  document.getElementById('deliveryList').innerHTML = '';
+  document.getElementById('financeList').innerHTML = '';
+}
+
+function renderStores(){
+  const ul = document.getElementById('storeList');
+  ul.innerHTML = '';
+  stores.forEach(s=>{
+    const li = document.createElement('li');
+    li.textContent = `${s.name}${s.phone ? ' ('+s.phone+')' : ''}${s.gstin ? ' • GST: '+s.gstin : ''}`;
+    ul.appendChild(li);
+  });
+}
+
+function renderProducts(){
+  const ul = document.getElementById('productList');
+  ul.innerHTML = '';
+  products.forEach(p=>{
+    const li = document.createElement('li');
+    li.textContent = `${p.name} - ₹${Number(p.price).toFixed(2)} (Stock: ${p.stock ?? 0})`;
+    ul.appendChild(li);
+  });
+}
+
+function renderOrders(){
+  const ul = document.getElementById('orderList');
+  ul.innerHTML = '';
+  orders.forEach(o=>{
+    const li = document.createElement('li');
+    const created = o.createdAt && o.createdAt.toDate ? formatDate(o.createdAt.toDate()) : '';
+    li.textContent = `${created} • ${o.storeName} — ${o.qty} × ${o.productName} • Net: ₹${Number(o.net).toFixed(2)} • ${o.status}`;
+    ul.appendChild(li);
+  });
+}
+
+function renderDeliveryList(){
+  const ul = document.getElementById('deliveryList');
+  ul.innerHTML = '';
+  orders.forEach(o=>{
+    const li = document.createElement('li');
+    li.textContent = `${o.storeName} • ${o.productName} x${o.qty} — Status: ${o.status}`;
+    ul.appendChild(li);
+  });
+}
+
+function renderFinance(){
+  const ul = document.getElementById('financeList');
+  ul.innerHTML = '';
+  orders.forEach(o=>{
+    const li = document.createElement('li');
+    li.textContent = `${o.storeName} • ${o.productName} x${o.qty} — Net: ₹${Number(o.net).toFixed(2)}`;
+    ul.appendChild(li);
+  });
+}
+
+/* ==========================
+   Populate selects
+========================== */
+function populateOrderStoreSelect(){
+  const sel = document.getElementById('orderStore');
+  sel.innerHTML = '<option value="">Select store</option>' + stores.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+}
+function populateOrderProductSelect(){
+  const sel = document.getElementById('orderProduct');
+  sel.innerHTML = '<option value="">Select product</option>' + products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+}
+function populateDeliveryOrderSelect(){
+  const sel = document.getElementById('deliveryOrder');
+  sel.innerHTML = '<option value="">Select order</option>' + orders.map(o=>`<option value="${o.id}">${escapeHtml(o.storeName)} — ${escapeHtml(o.productName)} x${o.qty} (${o.status})</option>`).join('');
+}
+
+/* ==========================
+   Add Store / Product
+========================== */
+async function addStore(){
+  const name = document.getElementById('storeName').value.trim();
+  const phone = document.getElementById('storePhone').value.trim();
+  const gst = document.getElementById('storeGSTIN').value.trim();
+  const addr = document.getElementById('storeAddress').value.trim();
+  if(!name){ alert("Enter store name"); return; }
+  try{
+    await db.collection('stores').add({
+      code: 'STO-'+Math.floor(1000+Math.random()*9000),
+      name, phone, gstin: gst, address: addr,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById('store-msg').textContent = 'Store added';
+    setTimeout(()=>document.getElementById('store-msg').textContent='',2000);
+    // clear form
+    document.getElementById('storeName').value='';
+    document.getElementById('storePhone').value='';
+    document.getElementById('storeGSTIN').value='';
+    document.getElementById('storeAddress').value='';
+  } catch(e){
+    console.error(e); alert('Error adding store: '+e.message);
+  }
+}
+
+async function addProduct(){
+  const name = document.getElementById('productName').value.trim();
+  const price = Number(document.getElementById('productPrice').value) || 0;
+  const stock = Number(document.getElementById('productStock').value) || 0;
+  if(!name){ alert("Enter product name"); return; }
+  try{
+    await db.collection('products').add({
+      code: name.substring(0,3).toUpperCase()+'-'+Math.floor(1000+Math.random()*9000),
+      name, price, stock, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById('product-msg').textContent = 'Product added';
+    setTimeout(()=>document.getElementById('product-msg').textContent='',2000);
+    // clear
+    document.getElementById('productName').value='';
+    document.getElementById('productPrice').value='';
+    document.getElementById('productStock').value='';
+  } catch(e){
+    console.error(e); alert('Error adding product: '+e.message);
+  }
+}
+
+/* ==========================
+   Place Order
+========================== */
+async function placeOrder(){
+  const storeId = document.getElementById('orderStore').value;
+  const prodId = document.getElementById('orderProduct').value;
+  const qty = Number(document.getElementById('orderQty').value) || 0;
+  const gstPerc = Number(document.getElementById('orderGST').value) || 0;
+  if(!storeId || !prodId || qty <= 0){ alert('Select store, product and enter qty'); return; }
+
+  try{
+    // fetch latest docs in transaction to prevent race
+    await db.runTransaction(async tx => {
+      const storeRef = db.collection('stores').doc(storeId);
+      const prodRef = db.collection('products').doc(prodId);
+      const storeDoc = await tx.get(storeRef);
+      const prodDoc = await tx.get(prodRef);
+      if(!storeDoc.exists) throw new Error('Store not found');
+      if(!prodDoc.exists) throw new Error('Product not found');
+      const store = storeDoc.data();
+      const prod = prodDoc.data();
+      const currentStock = prod.stock || 0;
+      if(qty > currentStock) throw new Error('Not enough stock');
+      const total = (prod.price || 0) * qty;
+      const gstAmt = total * gstPerc / 100;
+      const net = total + gstAmt;
+
+      const order = {
+        storeId, productId: prodId,
+        storeName: store.name || '',
+        productName: prod.name || '',
+        qty, total, gst: gstPerc, gstAmt, net,
+        status: 'Pending',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      const orderRef = db.collection('orders').doc();
+      tx.set(orderRef, order);
+      tx.update(prodRef, { stock: currentStock - qty });
+    });
+
+    document.getElementById('order-msg').textContent = 'Order placed';
+    setTimeout(()=>document.getElementById('order-msg').textContent='',2000);
+    // clear
+    document.getElementById('orderQty').value='';
+  } catch(e){
+    console.error(e);
+    alert('Error placing order: '+ (e.message || e));
+  }
+}
+
+/* ==========================
+   Update Delivery
+========================== */
+async function updateDelivery(){
+  const orderId = document.getElementById('deliveryOrder').value;
+  const status = document.getElementById('deliveryStatus').value;
+  if(!orderId || !status){ alert('Select order and status'); return; }
+  try{
+    await db.collection('orders').doc(orderId).update({ status });
+    alert('Delivery updated');
+  } catch(e){
+    console.error(e); alert('Error updating delivery: '+e.message);
+  }
+}
+
+/* ==========================
+   Charts (Chart.js)
+========================== */
+function ensureCharts(){
+  if(!revenueChart){
+    const ctx = document.getElementById('revenueChart').getContext('2d');
+    revenueChart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels: [], datasets: [{ label: 'Revenue (Net)', data: [] }] },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+  }
+  if(!stockChart){
+    const ctx2 = document.getElementById('stockChart').getContext('2d');
+    stockChart = new Chart(ctx2, {
+      type: 'bar',
+      data: { labels: [], datasets: [{ label: 'Stock quantity', data: [] }] },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+  }
+}
+
+function updateRevenueChart(){
+  ensureCharts();
+  // group orders by date (YYYY-MM-DD)
+  const map = {};
+  orders.forEach(o=>{
+    const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : (o.createdAt ? new Date(o.createdAt) : new Date());
+    const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    map[key] = (map[key] || 0) + (Number(o.net) || 0);
+  });
+  const labels = Object.keys(map).sort();
+  const data = labels.map(k => Number(map[k].toFixed ? map[k].toFixed(2) : map[k]));
+  revenueChart.data.labels = labels;
+  revenueChart.data.datasets[0].data = data;
+  revenueChart.update();
+}
+
+function updateStockChart(){
+  ensureCharts();
+  const labels = products.map(p => p.name);
+  const data = products.map(p => Number(p.stock || 0));
+  stockChart.data.labels = labels;
+  stockChart.data.datasets[0].data = data;
+  stockChart.update();
+}
+
+async function loadCharts(){
+  ensureCharts();
+  updateRevenueChart();
+  updateStockChart();
+}
+
+/* ==========================
+   Export Finance (Excel)
+========================== */
+function exportFinance(){
+  if(!orders.length){ alert('No orders to export'); return; }
+  // prepare sheet data
+  const wb = XLSX.utils.book_new();
+  const rows = orders.map(o => ({
+    OrderID: o.id || '',
+    Date: o.createdAt && o.createdAt.toDate ? formatDateTime(o.createdAt.toDate()) : '',
+    Store: o.storeName,
+    Product: o.productName,
+    Qty: o.qty,
+    Price: o.total,
+    GSTPercent: o.gst,
+    GSTAmount: o.gstAmt,
+    Net: o.net,
+    Status: o.status
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, "Orders");
+  const wbout = XLSX.write(wb, { bookType:'xlsx', type:'array' });
+  const blob = new Blob([wbout], { type: "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'orders.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ==========================
+   Export latest order to PDF invoice (simple)
+========================== */
+async function exportLatestOrderPdf(){
+  if(!orders.length){ alert('No orders'); return; }
+  // pick latest order (first in orders array is newest due to onSnapshot orderBy createdAt desc)
+  const o = orders[0];
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(18);
+  doc.text("INVOICE", 14, 22);
+  doc.setFontSize(12);
+  doc.text(`Order ID: ${o.id || ''}`, 14, 34);
+  doc.text(`Date: ${o.createdAt && o.createdAt.toDate ? formatDateTime(o.createdAt.toDate()) : ''}`, 14, 42);
+  doc.text(`Store: ${o.storeName}`, 14, 50);
+  doc.text(`Product: ${o.productName}`, 14, 58);
+  doc.text(`Quantity: ${o.qty}`, 14, 66);
+  doc.text(`Total: ₹${Number(o.total).toFixed(2)}`, 14, 74);
+  doc.text(`GST (${o.gst}%): ₹${Number(o.gstAmt).toFixed(2)}`, 14, 82);
+  doc.text(`Net Payable: ₹${Number(o.net).toFixed(2)}`, 14, 90);
+  doc.save(`invoice_${o.id || 'order'}.pdf`);
+}
+
+/* ==========================
+   Search with suggestions
+   - simple client-side search across loaded stores/products/orders
+   - debounce input
+========================== */
+let searchTimer = null;
+globalSearch.addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim().toLowerCase();
+  if(!q){ suggestionsBox.style.display='none'; suggestionsBox.innerHTML=''; return; }
+  searchTimer = setTimeout(()=> runSearch(q), 300);
+});
+
+function runSearch(q){
+  // search stores by name, products by name, orders by productName or storeName
+  const results = [];
+  stores.forEach(s => {
+    if((s.name || '').toLowerCase().includes(q) || (s.phone || '').toLowerCase().includes(q)) results.push({type:'Store', title:s.name, subtitle:s.phone || '', id:s.id});
+  });
+  products.forEach(p => {
+    if((p.name || '').toLowerCase().includes(q)) results.push({type:'Product', title:p.name, subtitle:'₹'+(p.price||0), id:p.id});
+  });
+  orders.forEach(o => {
+    if((o.productName||'').toLowerCase().includes(q) || (o.storeName||'').toLowerCase().includes(q)) results.push({type:'Order', title:`${o.storeName} - ${o.productName}`, subtitle:'Net ₹'+(o.net||0), id:o.id});
+  });
+  renderSuggestions(results.slice(0,20));
+}
+
+function renderSuggestions(items){
+  suggestionsBox.innerHTML = '';
+  if(!items.length){ suggestionsBox.style.display='none'; return; }
+  items.forEach(it => {
+    const div = document.createElement('div');
+    div.innerHTML = `<strong>[${escapeHtml(it.type)}]</strong> ${escapeHtml(it.title)} <span style="color:#666;font-size:12px"> ${escapeHtml(it.subtitle)}</span>`;
+    div.addEventListener('click', ()=> {
+      suggestionsBox.style.display='none';
+      globalSearch.value = '';
+      // Navigate to appropriate section and highlight item
+      if(it.type === 'Store'){
+        document.querySelector('nav button[data-section="stores"]').click();
+        highlightListItem('storeList', it.id);
+      } else if(it.type === 'Product'){
+        document.querySelector('nav button[data-section="products"]').click();
+        highlightListItem('productList', it.id);
+      } else {
+        document.querySelector('nav button[data-section="orders"]').click();
+        highlightListItem('orderList', it.id);
+      }
+    });
+    suggestionsBox.appendChild(div);
+  });
+  suggestionsBox.style.display='block';
+}
+document.addEventListener('click', (ev)=> {
+  if(!document.querySelector('.searchbar').contains(ev.target)) suggestionsBox.style.display='none';
+});
+
+function highlightListItem(listId, id){
+  // simple flash: we don't store li ids; this is a visual cue — scroll to top for now
+  const section = document.getElementById(listId);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ==========================
+   Utility helpers
+========================== */
+function escapeHtml(str){ return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+function formatDate(d){
+  return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+}
+function formatDateTime(d){
+  return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+/* ==========================
+   Initialize charts load
+========================== */
+function initOnLoad(){
+  ensureCharts();
+  loadCharts();
+}
+window.addEventListener('load', initOnLoad);
+
+</script>
+</body>
+</html>
